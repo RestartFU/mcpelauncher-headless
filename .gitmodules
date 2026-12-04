@@ -25,9 +25,6 @@
 [submodule "linux-gamepad"]
 	path = linux-gamepad
 	url = ../../MCMrARM/linux-gamepad.git
-[submodule "game-window"]
-	path = game-window
-	url = https://github.com/bedrock-mc/game-window.git
 [submodule "file-picker"]
 	path = file-picker
 	url = https://github.com/minecraft-linux/file-picker.git
@@ -40,12 +37,6 @@
 [submodule "mcpelauncher-common"]
 	path = mcpelauncher-common
 	url = https://github.com/minecraft-linux/mcpelauncher-common.git
-[submodule "mcpelauncher-core"]
-	path = mcpelauncher-core
-	url = https://github.com/minecraft-linux/mcpelauncher-core.git
-[submodule "mcpelauncher-client"]
-	path = mcpelauncher-client
-	url = https://github.com/bedrock-mc/mcpelauncher-client.git
 [submodule "arg-parser"]
 	path = arg-parser
 	url = https://github.com/minecraft-linux/arg-parser.git
