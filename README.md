@@ -1,74 +1,45 @@
-# mcpelauncher
+# mcpelauncher-headless
 
-An unstable unofficial launcher for the Android version of Minecraft: Bedrock Edition on linux and macOS.
+Minecraft Bedrock's Android build, run off-screen on Linux, for agents. It is a trimmed fork of
+[bedrock-mc/mcpelauncher-manifest](https://github.com/bedrock-mc/mcpelauncher-manifest), itself a fork of
+[minecraft-linux/mcpelauncher-manifest](https://github.com/minecraft-linux/mcpelauncher-manifest).
 
-# UI
+It is only the game client. There is no launcher, no Qt, no SDL, no audio and no window system:
+the game renders with EGL's surfaceless platform into an off-screen buffer (Mesa llvmpipe on the CPU),
+and an agent drives it through `--agent-socket`. Sign-in, downloads and accounts are done by
+[bedrock-headless](https://github.com/RestartFU/bedrock-headless), which also runs this client.
 
-The User Interface to login, download and manage Versions can be found [here](https://github.com/minecraft-linux/mcpelauncher-ui-manifest)
+## Build
 
-# System Requirements
+Needs clang, cmake, ninja and the development files for OpenSSL, curl, zlib and EGL/GLES.
 
-> [!WARNING]
-> Once the new OpenGL ES 3.1 system requirement for "Vibrant Visuals" aka "Deferred Technical Preview" of 31. March 2025 no longer allow the game to start using classic "Fancy" Graphics on OpenGL ES 3.0 the **macOS port Minecraft updates are going to be on hold**
+```sh
+git clone --recursive https://github.com/RestartFU/mcpelauncher-headless
+cmake -S mcpelauncher-headless -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+cmake --build build --target mcpelauncher-client
+```
 
-Operating System|Architecture|Requirements|Minecraft Versions
----|---|---|---
-linux glibc|x86|Intel or Amd CPU with SSSE3 Instruction Set and OpenGL ES 2.0 or newer.|1.13.0 - 1.20.20
-linux glibc|x86|Intel or Amd CPU with SSSE3 Instruction Set and OpenGL ES 3.0 or newer.|1.13.0 - 1.21.73
-macOS 10.10 - 10.14|x86|Intel or Amd CPU with SSSE3 Instruction Set.|1.13.0 - 1.16.1X
-linux glibc|x86_64|Intel or Amd CPU with SSSE3, SSE4.1, SSE4.2,  POPCNT Instruction Sets and OpenGL ES 2.0 or newer.|1.13.0 - 1.20.20
-linux glibc|x86_64|Intel or Amd CPU with SSSE3, SSE4.1, SSE4.2, POPCNT Instruction Sets and OpenGL ES 3.0 or newer.|1.13.0 - 1.21.73
-macOS 10.10 - latest|x86_64|Intel or Amd CPU with SSSE3, SSE4.1, SSE4.2 and POPCNT Instruction Sets. Rosetta 2 worked in macOS 11 and 12, but no longer in macOS 13|1.13.0 - 1.21.73
-linux glibc|arm32|armv7 CPU, pulseaudio and OpenGL ES 2.0 or newer|1.13.0 - 1.18.10
-linux glibc|arm64|armv7 CPU, pulseaudio and OpenGL ES 3.0 or newer|1.13.0 - 1.21.73
-linux glibc|arm64|armv8 CPU, pulseaudio and OpenGL ES 2.0 or newer|1.13.0 - 1.20.20
-linux glibc|arm64|armv8 CPU, pulseaudio and OpenGL ES 3.0 or newer|1.13.0 - 1.21.73
-macOS 11.0 - latest|arm64|apple m series CPU (Experimental, modding limitations)|1.19.70 - 1.21.73
+At run time it needs Mesa's EGL (`libegl-mesa0`, `libgl1-mesa-dri`), curl, OpenSSL and zlib.
 
-## Versions 1.20.30+ will not have hardware rendering on older hardware (GLES 3.0 is now required)
+## What changed from bedrock-mc
 
-Read Issue https://github.com/minecraft-linux/mcpelauncher-manifest/issues/933 to force software rendering to be able to run them anyway
+- `game-window` has one backend, `window_headless.cpp`: an EGL pbuffer on the surfaceless platform.
+- The Qt launcher UI, the Xbox web view, the error window, imgui, SDL3, PulseAudio, gamepads and the macOS
+  parts are gone. `--disable-fmod` turns off the game's audio.
+- When a game mod asks for the Google login (newer versions check the Play license), the client runs
+  `bedrock-headless` (or `$MCPELAUNCHER_CREDENTIALS_HELPER`) instead of the Qt launcher.
+- If the game wants an interactive Microsoft sign-in, it logs a hint to run `bedrock-headless account add`.
+- `libc-shim` is at minecraft-linux's ff73032, and core adds `pthread_sigmask`, `ldiv` and `getauxval`,
+  which game 1.26.60 and newer import.
+- The Xbox websocket client is a stub that reports "open", as upstream does without curl websockets.
+- HTTP requests share curl's DNS cache and TLS sessions but not its connection cache, which crashed with
+  system libcurl.
+- Release builds use `-O2`.
 
-For mesa3d this would be defining `LIBGL_ALWAYS_SOFTWARE` to `1` of the launcher process. Alternatively you can replace your libEGl drivers with <https://github.com/google/angle/> and tell it to use the swiftshader backend.
+`mcpelauncher-client`, `mcpelauncher-core` and `game-window` are vendored because they changed. They came
+from bedrock-mc commits 80aa85a919b8, f38ba5a1242b and 5e46f24546d9. The other parts are submodules.
 
-# Important Minecraft Version specific Bugs
+## License
 
-Minecraft Version|Bug Description
----|---
-1.13.0 - 1.16.1X|Xbox login doesn't work. It is working in previous Versions of this Launcher.
-1.16.20 - latest|No sound for macOS x86 launcher without compiling yourself with pulseaudio
-1.16.210 - 1.17.4X|Crafting is broken on x86 and x86_64 based devices
-1.16.210 - 1.17.4X|Textures are off by one on x86 and x86_64 based devices, enable texture patch in profile settings to mitigate this Bug
-1.16.210 - 1.17.4X|World Corruption while next to water
-1.18.30 - latest|The armv7 port might not work correctly
-1.19.50 - latest|You cannot sprint while diagonal strafing on Intel cpu (see [MCPE-170810](https://bugs.mojang.com/browse/MCPE-170810))
-all|You are unable to receive Xbox live game invites
-all|You may be unable to join worlds hosted by this launcher using Xbox live friends joining
-
-# Wiki
-
-Please check our wiki https://minecraft-linux.github.io for information about compiling or installing this launcher.
-The old wiki of readthedocs is obsolete.
-
-# Nightly Prebuilds
-
-[AppImage (Deprecated) and DMG Files](https://github.com/minecraft-linux/mcpelauncher-manifest/releases/tag/nightly)
-[Debian, Ubuntu and Fedora Packages (ca. 1-24h delay)](https://github.com/minecraft-linux/pkg?tab=readme-ov-file#nightly)
-[flatpak install flathub-beta io.mrarm.mcpelauncher (ca. 1-24h delay)](https://discourse.flathub.org/t/how-to-use-flathub-beta/2111)
-
-## bedrock-mc fork
-
-This fork carries the launcher-side changes behind
-[mcpelauncher-agent](https://github.com/bedrock-mc/mcpelauncher-agent), an MCP server that drives the real
-client. Submodules `mcpelauncher-client`, `game-window` and `libc-shim` point at the bedrock-mc forks
-(branch `agent`); everything else tracks upstream.
-
-- `mcpelauncher-client`: `--agent-socket <path>` control server (input injection, PNG frame capture, state,
-  quit), `--fps-cap N`, `--hidden`, an `unfocused_fps_cap` setting (default 15), and a 30 s watchdog that
-  force-exits when the game's own shutdown wedges after Quit.
-- `libc-shim`: monotonic condvar deadlines are honored on macOS (Darwin has no `pthread_condattr_setclock`),
-  which removes a spinning NetherNet thread that pinned a full core at the main menu.
-- `game-window`: `hide()` and `isFocused()`.
-
-macOS: `scripts/build-macos-client.sh --install` builds the client and drops it into an installed
-`Minecraft Bedrock Launcher.app`.
+GPL-3.0, like the code it comes from. See [LICENSE](LICENSE). The game itself is not included: you
+download it with your own Google account, which proves you own it.

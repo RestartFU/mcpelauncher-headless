@@ -9,9 +9,6 @@
 #include <string>
 #include "settings.h"
 #include "util.h"
-#ifdef USE_IMGUI
-#include "imgui_ui.h"
-#endif
 
 WindowCallbacks::WindowCallbacks(GameWindow& window, JniSupport& jniSupport, FakeInputQueue& inputQueue) : window(window), jniSupport(jniSupport), inputQueue(inputQueue) {
     useDirectMouseInput = Mouse::feed;
@@ -136,19 +133,6 @@ void WindowCallbacks::onMouseButton(double x, double y, int btn, MouseButtonActi
         }
         if(btn < 1)
             return;
-#ifdef USE_IMGUI
-        if(btn >= 1 && btn <= 3) {
-            // Update shared input state for ImGui
-            if(btn - 1 < 5) {
-                sharedInputState.mouseDown[btn - 1] = (action != MouseButtonAction::RELEASE);
-            }
-
-            // Check if ImGui wants to capture this input
-            if(sharedInputState.wantCaptureMouse.load() && !window.getCursorDisabled()) {
-                return;
-            }
-        }
-#endif
         if(options.emulateTouch) {
             if(jniSupport.isGameActivityVersion()) {
                 sendTouchEvent(0, action == MouseButtonAction::PRESS ? AMOTION_EVENT_ACTION_DOWN : AMOTION_EVENT_ACTION_UP, x, y - menubarsize);
@@ -192,16 +176,6 @@ void WindowCallbacks::onMousePosition(double x, double y) {
             }
             mousePositionCallbacksLock.unlock();
         }
-#ifdef USE_IMGUI
-        // Update shared input state for ImGui
-        sharedInputState.mousePosX = x;
-        sharedInputState.mousePosY = y;
-
-        // Check if ImGui wants to capture this input
-        if(sharedInputState.wantCaptureMouse.load() && !window.getCursorDisabled()) {
-            return;
-        }
-#endif
         if(options.emulateTouch) {
             if(jniSupport.isGameActivityVersion()) {
                 sendTouchEvent(0, AMOTION_EVENT_ACTION_MOVE, x, y - menubarsize);
@@ -249,17 +223,6 @@ void WindowCallbacks::onMouseScroll(double x, double y, double dx, double dy) {
             }
             mouseScrollCallbacksLock.unlock();
         }
-#ifdef USE_IMGUI
-        // Update shared input state for ImGui
-        sharedInputState.mouseWheelDX = dx;
-        sharedInputState.mouseWheelDY = dy;
-        sharedInputState.mouseWheelUpdated = true;
-
-        // Check if ImGui wants to capture this input
-        if(sharedInputState.wantCaptureMouse.load() && !window.getCursorDisabled()) {
-            return;
-        }
-#endif
 #ifdef __APPLE__
         signed char cdy = (signed char)std::max(std::min((dx + dy) * 127.0, 127.0), -127.0);
 #else
@@ -294,22 +257,6 @@ void WindowCallbacks::sendMouseEvent(int32_t source, int32_t deviceId, int32_t a
 
 void WindowCallbacks::onTouchStart(int id, double x, double y) {
     if(hasInputMode(InputMode::Touch)) {
-#ifdef USE_IMGUI
-        // Handle ImGui touch input using imGuiTouchId
-        if(imGuiTouchId == -1) {
-            imGuiTouchId = id;
-            // Update shared input state for ImGui
-            sharedInputState.touchPosX = x;
-            sharedInputState.touchPosY = y;
-            sharedInputState.touchDown = true;
-            sharedInputState.touchId = id;
-            sharedInputState.touchUpdated = true;
-
-            if(sharedInputState.wantCaptureMouse.load()) {
-                return;
-            }
-        }
-#endif
         if(jniSupport.isGameActivityVersion()) {
             sendTouchEvent(id, AMOTION_EVENT_ACTION_DOWN, x, y - menubarsize);
         } else {
@@ -319,15 +266,6 @@ void WindowCallbacks::onTouchStart(int id, double x, double y) {
 }
 void WindowCallbacks::onTouchUpdate(int id, double x, double y) {
     if(hasInputMode(InputMode::Touch)) {
-#ifdef USE_IMGUI
-        // Update shared input state for ImGui only if this is the active touch
-        if(imGuiTouchId == id) {
-            sharedInputState.touchPosX = x;
-            sharedInputState.touchPosY = y;
-            sharedInputState.touchUpdated = true;
-            return;
-        }
-#endif
         if(jniSupport.isGameActivityVersion()) {
             sendTouchEvent(id, AMOTION_EVENT_ACTION_MOVE, x, y - menubarsize);
         } else {
@@ -337,18 +275,6 @@ void WindowCallbacks::onTouchUpdate(int id, double x, double y) {
 }
 void WindowCallbacks::onTouchEnd(int id, double x, double y) {
     if(hasInputMode(InputMode::Touch)) {
-#ifdef USE_IMGUI
-        // Update shared input state for ImGui and reset if this was the active touch
-        if(imGuiTouchId == id) {
-            sharedInputState.touchPosX = x;
-            sharedInputState.touchPosY = y;
-            sharedInputState.touchDown = false;
-            sharedInputState.touchId = -1;
-            sharedInputState.touchUpdated = true;
-            imGuiTouchId = -1;
-            return;
-        }
-#endif
         if(jniSupport.isGameActivityVersion()) {
             sendTouchEvent(id, AMOTION_EVENT_ACTION_UP, x, y - menubarsize);
         } else {
@@ -414,17 +340,6 @@ void WindowCallbacks::onKeyboard(KeyCode key, KeyAction action, int mods) {
             }
             keyboardCallbacksLock.unlock();
         }
-#ifdef USE_IMGUI
-        // Update shared input state for ImGui
-        if((int)key < 512) {
-            sharedInputState.keyDown[(int)key] = (action != KeyAction::RELEASE);
-        }
-
-        // Check if ImGui wants to capture this input
-        if(sharedInputState.wantCaptureKeyboard.load() || sharedInputState.wantTextInput.load()) {
-            return;
-        }
-#endif
 // return onKeyboard((KeyCode) 4, KeyAction::PRESS);
 // key = (KeyCode) 0x21;
 #ifdef __APPLE__
@@ -505,19 +420,6 @@ void WindowCallbacks::onKeyboard(KeyCode key, KeyAction action, int mods) {
     }
 }
 void WindowCallbacks::onKeyboardText(std::string const& c) {
-#ifdef USE_IMGUI
-    // Add text input to shared state
-    {
-        std::lock_guard<std::mutex> lock(sharedInputState.textInputMutex);
-        sharedInputState.textInputBuffer += c;
-        sharedInputState.textInputUpdated = true;
-    }
-
-    // Check if ImGui wants to capture this input
-    if(sharedInputState.wantCaptureKeyboard.load()) {
-        return;
-    }
-#endif
     if(c == "\n" && !jniSupport.getTextInputHandler().isMultiline())
         jniSupport.onReturnKeyPressed();
     else
@@ -527,9 +429,6 @@ void WindowCallbacks::onDrop(std::string const& path) {
     jniSupport.importFile(path);
 }
 void WindowCallbacks::onPaste(std::string const& str) {
-#ifdef USE_IMGUI
-    Settings::clipboard = str;
-#endif
     if(Settings::enable_keyboard_autofocus_paste_patches_1_20_60) {
         lastPasteStr = str;
     }

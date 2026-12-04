@@ -8,17 +8,14 @@
 
 using namespace std::placeholders;
 
-// Every request gets its own easy handle on its own thread, so without a share handle each Xbox Live
-// call redoes DNS, TCP and TLS; joining a server issues dozens of them back to back. The share keeps
-// the connection cache, DNS cache and TLS sessions across handles, which is what the Android build's
-// OkHttp pool gives the game natively.
+// Every request gets its own easy handle on its own thread. Sharing the DNS cache and TLS sessions is
+// thread-safe; sharing the connection cache is not and crashes system libcurl 8.5.
 static CURLSH *sharedCurl() {
     static std::array<std::mutex, CURL_LOCK_DATA_LAST> locks;
     static CURLSH *share = [] {
         auto sh = curl_share_init();
         curl_share_setopt(sh, CURLSHOPT_LOCKFUNC, +[](CURL *, curl_lock_data data, curl_lock_access, void *) { locks[data].lock(); });
         curl_share_setopt(sh, CURLSHOPT_UNLOCKFUNC, +[](CURL *, curl_lock_data data, void *) { locks[data].unlock(); });
-        curl_share_setopt(sh, CURLSHOPT_SHARE, CURL_LOCK_DATA_CONNECT);
         curl_share_setopt(sh, CURLSHOPT_SHARE, CURL_LOCK_DATA_DNS);
         curl_share_setopt(sh, CURLSHOPT_SHARE, CURL_LOCK_DATA_SSL_SESSION);
         return sh;

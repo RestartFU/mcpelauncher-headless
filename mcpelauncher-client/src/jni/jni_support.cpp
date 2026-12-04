@@ -16,12 +16,6 @@
 #include "package_source.h"
 #include "../xbox_live_helper.h"
 #include "http_stub.h"
-#ifdef HAVE_PULSEAUDIO
-#include "pulseaudio.h"
-#endif
-#ifdef HAVE_SDL3AUDIO
-#include "sdl3audio.h"
-#endif
 #include "accounts.h"
 #ifndef NO_OPENSSL
 #include "ecdsa.h"
@@ -127,9 +121,6 @@ void JniSupport::registerJniClasses() {
 
     vm.registerClass<EventTracerHelperMultiplayer>();
 
-#if defined(HAVE_PULSEAUDIO) || defined(HAVE_SDL3AUDIO)
-    vm.registerClass<AudioDevice>();
-#endif
     vm.registerClass<AndroidJniHelperMultiplayer>();
 
     vm.registerClass<TextInputState>();

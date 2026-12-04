@@ -17,6 +17,10 @@
 #include <libc_shim.h>
 #include <stdexcept>
 #include <cstring>
+#include <cstdlib>
+#ifdef __linux__
+#include <sys/auxv.h>
+#endif
 #if defined(__APPLE__) && defined(__aarch64__)
 #include <libkern/OSCacheControl.h>
 #include <pthread.h>
@@ -47,6 +51,9 @@ std::unordered_map<std::string, void*> MinecraftUtils::getLibCSymbols() {
     std::unordered_map<std::string, void*> syms;
     for(auto const& s : shim::get_shimmed_symbols())
         syms[s.name] = s.value;
+    syms.try_emplace("pthread_sigmask", (void*) +[](int, const void*, void*) -> int { return 0; });
+    syms.try_emplace("ldiv", (void*) ::ldiv);
+    syms.try_emplace("getauxval", (void*) ::getauxval);
     return syms;
 }
 
@@ -129,15 +136,8 @@ struct GoogleCredentials {
 };
 
 static std::string getUiExecutablePath() {
-    std::string path;
-#ifndef MCPELAUNCHER_UI_PATH
-#define MCPELAUNCHER_UI_PATH "."
-#endif
-    if(EnvPathUtil::findInPath("mcpelauncher-ui-qt", path, MCPELAUNCHER_UI_PATH, EnvPathUtil::getAppDir().c_str()))
-        return path;
-    if(EnvPathUtil::findInPath("mcpelauncher-ui-qt", path))
-        return path;
-    return "mcpelauncher-ui-qt";
+    const char* helper = getenv("MCPELAUNCHER_CREDENTIALS_HELPER");
+    return helper && *helper ? helper : "bedrock-headless";
 }
 
 static void requestGoogleCredentials(void (*onsuccess)(GoogleCredentials creds), void (*onfailure)(const char* error)) {

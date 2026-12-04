@@ -7,12 +7,6 @@
 #include "package_source.h"
 #include "http_stub.h"
 #include "fmod.h"
-#ifdef HAVE_PULSEAUDIO
-#include "pulseaudio.h"
-#endif
-#ifdef HAVE_SDL3AUDIO
-#include "sdl3audio.h"
-#endif
 #include "java_types.h"
 #include "accounts.h"
 #ifndef NO_OPENSSL
@@ -355,14 +349,6 @@ BEGIN_NATIVE_DESCRIPTOR(HTTPResponse){Function<&HTTPResponse::getStatus>{}, "get
     {Constructor<HTTPRequest>{}},
     END_NATIVE_DESCRIPTOR
 
-#if defined(HAVE_PULSEAUDIO) || defined(HAVE_SDL3AUDIO)
-    BEGIN_NATIVE_DESCRIPTOR(AudioDevice){Constructor<AudioDevice>{}},
-    {Function<&AudioDevice::init>{}, "init"},
-    {Function<&AudioDevice::write>{}, "write"},
-    {Function<&AudioDevice::write2>{}, "write"},
-    {Function<&AudioDevice::close>{}, "close"},
-    END_NATIVE_DESCRIPTOR
-#endif
 
 #ifndef NO_OPENSSL
     BEGIN_NATIVE_DESCRIPTOR(ShaHasher){Constructor<ShaHasher>{}},

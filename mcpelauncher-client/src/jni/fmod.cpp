@@ -11,11 +11,7 @@ FakeJni::JBoolean FMOD::checkInit() {
 }
 
 FakeJni::JBoolean FMOD::supportsAAudio() {
-#ifdef HAVE_SDL3AUDIO
-    return true;
-#else
     return false;
-#endif
 }
 
 FakeJni::JBoolean FMOD::supportsLowLatency() {

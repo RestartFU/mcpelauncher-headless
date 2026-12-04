@@ -2,9 +2,6 @@
 #define __ANDROID__
 #include <EGL/egl.h>
 #undef __ANDROID__
-#ifdef USE_ARMHF_SUPPORT
-#include "armhf_support.h"
-#endif
 #include <mutex>
 #include <vector>
 

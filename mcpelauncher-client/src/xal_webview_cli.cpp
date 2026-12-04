@@ -1,10 +1,7 @@
 #include "xal_webview_cli.h"
-#include <iostream>
+#include <log.h>
 
 std::string XalWebViewCli::show(std::string starturl, std::string endurlprefix) {
-    std::cout << "Please open \"" << starturl << "\" in your Webbrowser and sign in\n";
-    std::cout << "Paste the final url starting with\"" << endurlprefix << "\" to finish sign in:\n";
-    std::string result;
-    std::getline(std::cin, result);
-    return result;
+    Log::error("XalWebView", "The game asked for a Microsoft sign-in; add an account with: bedrock-headless account add NAME");
+    return "";
 }

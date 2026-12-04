@@ -8,9 +8,6 @@
 #include <vector>
 #include <mutex>
 #include "main.h"
-#ifdef USE_IMGUI
-#include <imgui.h>
-#endif
 class WindowCallbacks {
 private:
     struct GamepadData {

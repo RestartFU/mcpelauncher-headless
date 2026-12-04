@@ -3,7 +3,6 @@
 #include "settings.h"
 #include "agent_server.h"
 #include "frame_pacer.h"
-#include "imgui_ui.h"
 #include <map>
 #include <atomic>
 
@@ -16,9 +15,6 @@
 #include <cstdlib>
 #include <game_window.h>
 #include <mcpelauncher/linker.h>
-#ifdef USE_ARMHF_SUPPORT
-#include "armhf_support.h"
-#endif
 
 std::vector<FakeEGL::SwapBuffersCallback> FakeEGL::swapBuffersCallbacks = {};
 std::mutex FakeEGL::swapBuffersCallbacksLock;
@@ -123,9 +119,6 @@ EGLBoolean eglDestroyContext(EGLDisplay display, EGLContext context) {
 EGLBoolean eglMakeCurrent(EGLDisplay display, EGLSurface draw, EGLSurface read, EGLContext context) {
     if(draw != nullptr) {
         ((GameWindow *)draw)->makeCurrent(true);
-#ifdef USE_IMGUI
-        ImGuiUIInit((GameWindow *)draw);
-#endif
     } else {
         ((GameWindow *)currentDrawSurface)->makeCurrent(false);
     }
@@ -141,9 +134,6 @@ EGLBoolean eglSwapBuffers(EGLDisplay display, EGLSurface surface) {
         FakeEGL::swapBuffersCallbacksLock.unlock();
     }
     //    Log::trace("FakeEGL", "eglSwapBuffers");
-#ifdef USE_IMGUI
-    ImGuiUIDrawFrame((GameWindow *)surface);
-#endif
     AgentServer::onBeforeSwap((GameWindow *)surface);
     ((GameWindow *)surface)->swapBuffers();
     FakeEGL::selectNextFrame(AgentServer::capturePending());
@@ -215,9 +205,6 @@ void FakeEGL::installLibrary() {
 }
 
 void FakeEGL::setupGLOverrides() {
-#ifdef USE_ARMHF_SUPPORT
-    ArmhfSupport::install(fake_egl::hostProcOverrides);
-#endif
     // fake_egl::hostProcOverrides["glViewport"] = (void *)+[](int x,
     // int y,
     // int width,

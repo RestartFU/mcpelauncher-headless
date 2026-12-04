@@ -12,19 +12,13 @@
 	url = https://github.com/minecraft-linux/properties-parser.git
 [submodule "simple-ipc"]
 	path = simple-ipc
-	url = ../../MCMrARM/simple-ipc.git
+	url = https://github.com/MCMrARM/simple-ipc.git
 [submodule "daemon-utils"]
 	path = daemon-utils
 	url = https://github.com/minecraft-linux/daemon-utils.git
 [submodule "msa-daemon-client"]
 	path = msa-daemon-client
 	url = https://github.com/minecraft-linux/msa-daemon-client.git
-[submodule "eglut"]
-	path = eglut
-	url = https://github.com/minecraft-linux/eglut.git
-[submodule "linux-gamepad"]
-	path = linux-gamepad
-	url = ../../MCMrARM/linux-gamepad.git
 [submodule "file-picker"]
 	path = file-picker
 	url = https://github.com/minecraft-linux/file-picker.git
@@ -43,39 +37,18 @@
 [submodule "mcpelauncher-linux-bin"]
 	path = mcpelauncher-linux-bin
 	url = https://github.com/minecraft-linux/mcpelauncher-linux-bin.git
-[submodule "epoll-shim"]
-	path = epoll-shim
-	url = https://github.com/minecraft-linux/epoll-shim.git
-[submodule "osx-elf-header"]
-	path = osx-elf-header
-	url = https://github.com/minecraft-linux/osx-elf-header.git
-[submodule "mcpelauncher-mac-bin"]
-	path = mcpelauncher-mac-bin
-	url = https://github.com/minecraft-linux/mcpelauncher-mac-bin.git
 [submodule "android-support-headers"]
 	path = android-support-headers
 	url = https://github.com/minecraft-linux/android-support-headers.git
 [submodule "libc-shim"]
 	path = libc-shim
-	url = https://github.com/bedrock-mc/libc-shim.git
+	url = https://github.com/minecraft-linux/libc-shim.git
 [submodule "mcpelauncher-linker"]
 	path = mcpelauncher-linker
 	url = https://github.com/minecraft-linux/mcpelauncher-linker.git
-[submodule "mcpelauncher-webview"]
-	path = mcpelauncher-webview
-	url = https://github.com/freundTech/mcpelauncher-webview
 [submodule "libjnivm"]
 	path = libjnivm
 	url = https://github.com/ChristopherHX/libjnivm.git
-[submodule "mcpelauncher-errorwindow"]
-	path = mcpelauncher-errorwindow
-	url = https://github.com/minecraft-linux/mcpelauncher-errorwindow.git
-[submodule "sdl3"]
-	path = sdl3
-	url = https://github.com/libsdl-org/SDL
-[submodule "imgui"]
-	path = imgui
-	url = https://github.com/ocornut/imgui
 [submodule "axml-parser"]
 	path = axml-parser
 	url = https://github.com/MCMrARM/axml-parser

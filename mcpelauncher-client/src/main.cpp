@@ -28,9 +28,6 @@
 #include <mcpelauncher/linker.h>
 #include <minecraft/imported/android_symbols.h>
 #include "main.h"
-#ifdef HAVE_SDL3AUDIO
-#include "fake_audio.h"
-#endif
 #include "fake_looper.h"
 #include "fake_window.h"
 #include "fake_assetmanager.h"
@@ -48,7 +45,6 @@
 #include <simpleipc/client/service_client.h>
 #include <daemon_utils/auto_shutdown_service.h>
 #include "settings.h"
-#include "imgui_ui.h"
 #include <sstream>
 #include <mcpelauncher/apkinfo.h>
 
@@ -412,25 +408,7 @@ Hardware	: Qualcomm Technologies, Inc MSM8998
     auto libC = MinecraftUtils::getLibCSymbols();
     ThreadMover::hookLibC(libC);
 
-#ifdef USE_ARMHF_SUPPORT
-    linker::load_library("ld-android.so", {});
-    android_dlextinfo extinfo;
-    std::vector<mcpelauncher_hook_t> hooks;
-    for(auto&& entry : libC) {
-        hooks.emplace_back(mcpelauncher_hook_t{entry.first.data(), entry.second});
-    }
-    hooks.emplace_back(mcpelauncher_hook_t{nullptr, nullptr});
-    extinfo.flags = ANDROID_DLEXT_MCPELAUNCHER_HOOKS;
-    extinfo.mcpelauncher_hooks = hooks.data();
-    if(linker::dlopen_ext(PathHelper::findDataFile("lib/" + std::string(PathHelper::getAbiDir()) + "/libc.so").c_str(), 0, &extinfo) == nullptr) {
-        Log::error("LAUNCHER", "Failed to load armhf compat libc.so Original Error: %s", linker::dlerror());
-        return 1;
-    }
-    if(linker::dlopen(PathHelper::findDataFile("lib/" + std::string(PathHelper::getAbiDir()) + "/libm.so").c_str(), 0) == nullptr) {
-        Log::error("LAUNCHER", "Failed to load armhf compat libm.so Original Error: %s", linker::dlerror());
-        return 1;
-    }
-#elif defined(__APPLE__) && defined(__aarch64__)
+#if defined(__APPLE__) && defined(__aarch64__)
     MinecraftUtils::loadLibM();
     android_dlextinfo extinfo;
     std::vector<mcpelauncher_hook_t> hooks;
@@ -474,9 +452,6 @@ Hardware	: Qualcomm Technologies, Inc MSM8998
     if(options.graphicsApi == GraphicsApi::OPENGL_ES2) {
         // GLFW needs a window to let eglGetProcAddress return symbols
         FakeLooper::initWindow();
-#ifdef USE_IMGUI
-        gladLoadGLES2Loader(fake_egl::eglGetProcAddress);
-#endif
         MinecraftUtils::setupGLES2Symbols(fake_egl::eglGetProcAddress);
     } else {
         // The glcore patch requires an empty library
@@ -493,19 +468,7 @@ Hardware	: Qualcomm Technologies, Inc MSM8998
     linker::load_library("libandroid.so", android_syms);
     CorePatches::loadGameWindowLibrary();
 
-#ifdef HAVE_SDL3AUDIO
-    std::unordered_map<std::string, void*> audio_syms;
-    FakeAudio::initHybrisHooks(audio_syms);
-    linker::load_library("libaaudio.so", audio_syms);
-#endif
 
-#ifdef USE_IMGUI
-    linker::load_library("libmcpelauncher_menu.so", {
-                                                        {"mcpelauncher_addmenu", (void*)mcpelauncher_addmenu},
-                                                        {"mcpelauncher_show_window", (void*)mcpelauncher_show_window},
-                                                        {"mcpelauncher_close_window", (void*)mcpelauncher_close_window},
-                                                    });
-#endif
 
     JniSupport support;
     ModLoader modLoader;
@@ -532,9 +495,6 @@ Hardware	: Qualcomm Technologies, Inc MSM8998
         // GLFW needs a window to let eglGetProcAddress return symbols
         FakeLooper::initWindow();
         MinecraftUtils::setupGLES2Symbols(fake_egl::eglGetProcAddress);
-#ifdef USE_IMGUI
-        gladLoadGLES2Loader(fake_egl::eglGetProcAddress);
-#endif
         // preinit Mods using libGLESv2 can only load now
         if(!freeOnly.get()) {
             modLoader.loadModsFromDirectory(PathHelper::getPrimaryDataDirectory() + "mods/", true);
