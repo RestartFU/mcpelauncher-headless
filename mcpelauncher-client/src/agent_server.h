@@ -18,4 +18,6 @@ public:
 
     static void onBeforeSwap(GameWindow *window);
     static bool capturePending();
+
+    static void onSpeech(std::string const &text);
 };

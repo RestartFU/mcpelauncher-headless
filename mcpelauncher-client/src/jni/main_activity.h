@@ -245,6 +245,21 @@ public:
     FakeJni::JBoolean hasHardwareKeyboard() {
         return true;
     }
+    void startTextToSpeech(std::shared_ptr<FakeJni::JString> text);
+    void stopTextToSpeech() {}
+    FakeJni::JBoolean isTextToSpeechInProgress() {
+        return false;
+    }
+    FakeJni::JBoolean isTTSInstalled() {
+        return true;
+    }
+    FakeJni::JBoolean isTTSEnabled() {
+        return false;
+    }
+    FakeJni::JBoolean supportsTTSLanguage(std::shared_ptr<FakeJni::JString> lang) {
+        return true;
+    }
+    void setTTSLanguage(std::shared_ptr<FakeJni::JString> lang) {}
     void updateTextboxText(std::shared_ptr<FakeJni::JString> newText) {
         if(textInput)
             textInput->update(newText->asStdString());

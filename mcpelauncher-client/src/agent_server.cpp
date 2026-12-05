@@ -49,6 +49,10 @@ bool captureReady = false;
 int captureWidth = 0, captureHeight = 0;
 std::vector<uint8_t> capturePixels;  // RGBA, bottom row first
 
+std::mutex speechMutex;
+std::deque<std::pair<long, std::string>> speech;
+long speechSeq = 0;
+
 using PFN_glReadPixels = void (*)(int, int, int, int, unsigned, unsigned, void *);
 using PFN_glGetIntegerv = void (*)(unsigned, int *);
 using PFN_glBindFramebuffer = void (*)(unsigned, unsigned);
@@ -277,6 +281,15 @@ json handle(json const &req) {
     }
     if(cmd == "screenshot")
         return screenshot(req);
+    if(cmd == "speech") {
+        long since = req.value("since", 0L);
+        std::lock_guard<std::mutex> lock(speechMutex);
+        json lines = json::array();
+        for(auto &e : speech)
+            if(e.first > since)
+                lines.push_back({{"seq", e.first}, {"text", e.second}});
+        return {{"ok", true}, {"seq", speechSeq}, {"lines", lines}};
+    }
     if(cmd == "fps") {
         FramePacer::setCap(req.value("cap", 0));
         return {{"ok", true}, {"fps_cap", FramePacer::activeCap(window.get())}};
@@ -468,6 +481,14 @@ void AgentServer::onBeforeSwap(GameWindow *w) {
     if(debug)
         Log::info("AgentServer", "capture: read back %dx%d, first pixel %02x%02x%02x", width, height, capturePixels[0], capturePixels[1], capturePixels[2]);
     captureCv.notify_all();
+}
+
+void AgentServer::onSpeech(std::string const &text) {
+    Log::info("TTS", "%s", text.c_str());
+    std::lock_guard<std::mutex> lock(speechMutex);
+    speech.emplace_back(++speechSeq, text);
+    if(speech.size() > 200)
+        speech.pop_front();
 }
 
 bool AgentServer::capturePending() {

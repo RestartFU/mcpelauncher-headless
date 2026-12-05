@@ -1,3 +1,4 @@
+#include "../agent_server.h"
 #include "main_activity.h"
 #include "../settings.h"
 
@@ -174,6 +175,10 @@ void MainActivity::requestIntegrityToken(std::shared_ptr<FakeJni::JString> str) 
     auto method = getClass().getMethod("(Ljava/lang/String;)V", "nativeSetIntegrityToken");
     FakeJni::LocalFrame frame;
     method->invoke(frame.getJniEnv(), this, createUUID());
+}
+
+void MainActivity::startTextToSpeech(std::shared_ptr<FakeJni::JString> text) {
+    AgentServer::onSpeech(text ? text->asStdString() : std::string());
 }
 
 void MainActivity::launchUri(std::shared_ptr<FakeJni::JString> url) {
