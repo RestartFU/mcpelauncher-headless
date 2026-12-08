@@ -118,6 +118,7 @@ void MinecraftUtils::setupHybris() {
     linker::load_library("libGLESv1_CM.so", {});
 
     linker::load_library("libstdc++.so", {});
+    linker::load_library("libMallocRedirect.so", {});  // 1.26.70+: keep every library on libc.so's heap; they free each other's memory
     linker::load_library("libz.so", {});  // needed for <0.17
 }
 

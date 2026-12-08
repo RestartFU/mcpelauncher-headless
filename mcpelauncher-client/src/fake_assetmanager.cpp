@@ -4,6 +4,7 @@
 #include <FileUtil.h>
 #include <sys/types.h>
 #include <dirent.h>
+#include <fcntl.h>
 #include <log.h>
 #include <libc_shim.h>
 #include <android/compat.h>
@@ -11,6 +12,7 @@
 #include "fake_assetmanager.h"
 
 struct AAsset {
+    std::string path;
     std::string buffer;
     off64_t offset = 0;
 };
@@ -58,6 +60,7 @@ AAsset *AAssetManager_open(FakeAssetManager *amgr, const char *filename, int mod
         return nullptr;
 
     auto ret = new AAsset;
+    ret->path = fullPath;
     ret->buffer = content;
     return ret;
 }
@@ -159,6 +162,15 @@ const void *AAsset_getBuffer(AAsset *asset) {
     return asset->buffer.c_str();
 }
 
+int AAsset_openFileDescriptor64(AAsset *asset, off64_t *outStart, off64_t *outLength) {
+    int fd = open(asset->path.c_str(), O_RDONLY | O_CLOEXEC);
+    if(fd < 0)
+        return -1;
+    *outStart = 0;
+    *outLength = (off64_t)asset->buffer.size();
+    return fd;
+}
+
 void AAssetDir_close(AAssetDir *assetDir) {
     if(assetDir)
         closedir(assetDir->dir);
@@ -203,6 +215,7 @@ void FakeAssetManager::initHybrisHooks(std::unordered_map<std::string, void *> &
     syms["AAsset_getRemainingLength64"] = (void *)AAsset_getRemainingLength64;
     syms["AAsset_getRemainingLength"] = (void *)AAsset_getRemainingLength;
     syms["AAsset_getBuffer"] = (void *)AAsset_getBuffer;
+    syms["AAsset_openFileDescriptor64"] = (void *)AAsset_openFileDescriptor64;
     syms["AAssetDir_close"] = (void *)AAssetDir_close;
     syms["AAssetDir_rewind"] = (void *)AAssetDir_rewind;
     syms["AAssetDir_getNextFileName"] = (void *)AAssetDir_getNextFileName;
