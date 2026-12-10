@@ -17,6 +17,7 @@
 #include <libc_shim.h>
 #include <stdexcept>
 #include <cstring>
+#include <cstdint>
 #include <cstdlib>
 #ifdef __linux__
 #include <sys/auxv.h>
@@ -118,7 +119,6 @@ void MinecraftUtils::setupHybris() {
     linker::load_library("libGLESv1_CM.so", {});
 
     linker::load_library("libstdc++.so", {});
-    linker::load_library("libMallocRedirect.so", {});  // 1.26.70+: keep every library on libc.so's heap; they free each other's memory
     linker::load_library("libz.so", {});  // needed for <0.17
 }
 
@@ -551,6 +551,32 @@ void MinecraftUtils::setupApi() {
 
 std::unordered_map<std::string, MinecraftUtils::HookEntry> MinecraftUtils::preinitHooks;
 
+static void fixBrokenScopeObject(void* handle) {
+    // Workaround for Minecraft 1.26.70.3 (upstream mcpelauncher-core 709f9b0).
+    // A static profiling scope object in RW data ships garbage from +0x8 on and nothing constructs it;
+    // the consumer then dereferences [obj + 0x10] and crashes. Zero it and set the counters at +0x8 and +0xc to 4.
+    if(!MinecraftVersion::isExactly(1, 26, 70, 3))
+        return;
+#if defined(__aarch64__)
+    constexpr size_t OBJECT_OFFSET = 0x140f0a50;
+#elif defined(__x86_64__)
+    constexpr size_t OBJECT_OFFSET = 0x18774360;
+#else
+    return;
+#endif
+    constexpr size_t OBJECT_SIZE = 0x38;
+    constexpr uint32_t EXPECTED_COUNTER = 4;
+    auto addr = reinterpret_cast<uint8_t*>(linker::get_library_base(handle) + OBJECT_OFFSET);
+    uintptr_t container;
+    std::memcpy(&container, addr + 0x10, sizeof(container));
+    uint16_t top = container >> 48;
+    if(top == 0 || top == 0xffff)
+        return;
+    std::memset(addr, 0, OBJECT_SIZE);
+    std::memcpy(addr + 0x8, &EXPECTED_COUNTER, sizeof(EXPECTED_COUNTER));
+    std::memcpy(addr + 0xc, &EXPECTED_COUNTER, sizeof(EXPECTED_COUNTER));
+}
+
 void* MinecraftUtils::loadMinecraftLib(void* showMousePointerCallback, void* hideMousePointerCallback, void* fullscreenCallback, void* closeCallback, std::vector<mcpelauncher_hook_t> hooks) {
     auto libcxx = linker::dlopen("libc++_shared.so", 0);
     if(!libcxx) {
@@ -962,6 +988,7 @@ void* MinecraftUtils::loadMinecraftLib(void* showMousePointerCallback, void* hid
                 }
             }
         }
+        fixBrokenScopeObject(handle);
         HookManager::instance.addLibrary(handle);
     }
     return handle;

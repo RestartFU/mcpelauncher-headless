@@ -431,6 +431,17 @@ Hardware	: Qualcomm Technologies, Inc MSM8998
     MinecraftUtils::loadLibM();
 #endif
     MinecraftUtils::setupHybris();
+    // 1.26.70+ ships libMallocRedirect.so; keep every library on our libc heap since they free each other's memory.
+    linker::load_library("libMallocRedirect.so", std::unordered_map<std::string, void*>({
+        { "malloc_usable_size", libC["malloc_usable_size"] },
+        { "malloc", libC["malloc"] },
+        { "free", libC["free"] },
+        { "realloc", libC["realloc"] },
+        { "calloc", libC["calloc"] },
+        { "memalign", libC["memalign"] },
+        { "posix_memalign", libC["posix_memalign"] },
+        { "strdup", libC["strdup"] },
+    }));
     try {
         PathHelper::findGameFile(std::string("lib/") + MinecraftUtils::getLibraryAbi() + "/libminecraftpe.so");
     } catch(std::exception& e) {
