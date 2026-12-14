@@ -204,6 +204,7 @@ void HttpClientRequest::doRequestAsync(FakeJni::JLong sourceCall) {
                 double took = 0;
                 curl_easy_getinfo(curl, CURLINFO_TOTAL_TIME, &took);
                 Log::warn("HttpClient", "Connecting failed after %.0fms (%s), trying again", took * 1000, curl_easy_strerror(ret));
+                headers.clear();
                 ret = curl_easy_perform(curl);
             }
             long response_code;
