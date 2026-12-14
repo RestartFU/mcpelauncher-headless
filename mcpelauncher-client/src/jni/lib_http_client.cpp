@@ -169,11 +169,9 @@ static bool refusedAtOnce(void* curl, CURLcode ret) {
     if(ret != CURLE_COULDNT_CONNECT && ret != CURLE_COULDNT_RESOLVE_HOST && ret != CURLE_SSL_CONNECT_ERROR) {
         return false;
     }
-    long sent = 0;
     double took = 0;
-    curl_easy_getinfo(curl, CURLINFO_REQUEST_SIZE, &sent);
     curl_easy_getinfo(curl, CURLINFO_TOTAL_TIME, &took);
-    return sent == 0 && took < 2;
+    return took < 2;
 }
 
 void HttpClientRequest::reportFailure(FakeJni::LocalFrame& frame, FakeJni::JLong sourceCall, bool noNetwork) {
