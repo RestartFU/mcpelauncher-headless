@@ -165,6 +165,27 @@ void HttpClientRequest::setHttpHeader(std::shared_ptr<FakeJni::JString> name, st
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, header);
 }
 
+static bool refusedAtOnce(void* curl, CURLcode ret) {
+    if(ret != CURLE_COULDNT_CONNECT && ret != CURLE_COULDNT_RESOLVE_HOST && ret != CURLE_SSL_CONNECT_ERROR) {
+        return false;
+    }
+    double took = 0;
+    curl_easy_getinfo(curl, CURLINFO_TOTAL_TIME, &took);
+    return took < 2;
+}
+
+void HttpClientRequest::reportFailure(FakeJni::LocalFrame& frame, FakeJni::JLong sourceCall, bool noNetwork) {
+    auto& env = frame.getJniEnv();
+    auto error = [&](const char* s) { return env.createLocalReference(std::make_shared<FakeJni::JString>(s)); };
+    if(auto method = getClass().getMethod("(JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V", "OnRequestFailed")) {
+        method->invoke(env, this, sourceCall, error("Error"), error(""), error(""), noNetwork);
+    } else if(auto method = getClass().getMethod("(JLjava/lang/String;)V", "OnRequestFailed")) {
+        method->invoke(env, this, sourceCall, error("Error"));
+    } else {
+        Log::error("HttpClient", "The game has no OnRequestFailed to report a failed request to");
+    }
+}
+
 void HttpClientRequest::doRequestAsync(FakeJni::JLong sourceCall) {
     call_handle = sourceCall;
     auto me = this->weak_from_this();
@@ -179,6 +200,13 @@ void HttpClientRequest::doRequestAsync(FakeJni::JLong sourceCall) {
                 return;
             }
             auto ret = curl_easy_perform(curl);
+            for(int attempt = 1; attempt < 3 && refusedAtOnce(curl, ret); attempt++) {
+                double took = 0;
+                curl_easy_getinfo(curl, CURLINFO_TOTAL_TIME, &took);
+                Log::warn("HttpClient", "Connecting failed after %.0fms (%s), trying again", took * 1000, curl_easy_strerror(ret));
+                headers.clear();
+                ret = curl_easy_perform(curl);
+            }
             long response_code;
             curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &response_code);
             static const bool timing = getenv("MCPELAUNCHER_HTTP_TIMING") != nullptr;
@@ -207,33 +235,23 @@ void HttpClientRequest::doRequestAsync(FakeJni::JLong sourceCall) {
                 auto method = getClass().getMethod("(JLcom/xbox/httpclient/HttpClientResponse;)V", "OnRequestCompleted");
                 method->invoke(frame.getJniEnv(), this, sourceCall, frame.getJniEnv().createLocalReference(std::make_shared<HttpClientResponse>(sourceCall, response_code, response, headers)));
             } else {
-                // Detect if https://github.com/microsoft/libHttpClient/commit/bea2069547e6d480342476cf328b651584e2ada5 is compiled into the binary
-                if(NetworkObserver::getDescriptor()->getMethod("(Ljava/lang/String;)V", "Log")) {
-                    auto method = getClass().getMethod("(JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V", "OnRequestFailed");
-                    method->invoke(frame.getJniEnv(), this, sourceCall, frame.getJniEnv().createLocalReference(std::make_shared<FakeJni::JString>("Error")),
-                                   frame.getJniEnv().createLocalReference(std::make_shared<FakeJni::JString>("")),
-                                   frame.getJniEnv().createLocalReference(std::make_shared<FakeJni::JString>("")),
-                                   ret == CURLE_COULDNT_RESOLVE_PROXY || ret == CURLE_COULDNT_RESOLVE_HOST || ret == CURLE_COULDNT_CONNECT);
-                } else {
-                    auto method = getClass().getMethod("(JLjava/lang/String;)V", "OnRequestFailed");
-                    method->invoke(frame.getJniEnv(), this, sourceCall, frame.getJniEnv().createLocalReference(std::make_shared<FakeJni::JString>("Error")));
-                }
+                char *url = nullptr;
+                curl_easy_getinfo(curl, CURLINFO_EFFECTIVE_URL, &url);
+                std::string where = url ? url : "";
+                where = where.substr(0, where.find('?'));
+                Log::warn("HttpClient", "%s %s failed: %s", method.c_str(), where.c_str(), curl_easy_strerror(ret));
+                reportFailure(frame, sourceCall, ret == CURLE_COULDNT_RESOLVE_PROXY || ret == CURLE_COULDNT_RESOLVE_HOST || ret == CURLE_COULDNT_CONNECT);
             }
         } catch(...) {
             if(me.expired()) {
                 Log::error("HttpClient", "Exception in doRequestAsync, HttpClientRequest is already destroyed");
                 return;
             }
-            FakeJni::LocalFrame frame(*jvm);
-            if(NetworkObserver::getDescriptor()->getMethod("(Ljava/lang/String;)V", "Log")) {
-                auto method = getClass().getMethod("(JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V", "OnRequestFailed");
-                method->invoke(frame.getJniEnv(), this, sourceCall, frame.getJniEnv().createLocalReference(std::make_shared<FakeJni::JString>("Error")),
-                               frame.getJniEnv().createLocalReference(std::make_shared<FakeJni::JString>("")),
-                               frame.getJniEnv().createLocalReference(std::make_shared<FakeJni::JString>("")),
-                               false);
-            } else {
-                auto method = getClass().getMethod("(JLjava/lang/String;)V", "OnRequestFailed");
-                method->invoke(frame.getJniEnv(), this, sourceCall, frame.getJniEnv().createLocalReference(std::make_shared<FakeJni::JString>("Error")));
+            try {
+                FakeJni::LocalFrame frame(*jvm);
+                reportFailure(frame, sourceCall, false);
+            } catch(const std::exception& e) {
+                Log::error("HttpClient", "Cannot report a failed request to the game: %s", e.what());
             }
         }
     }).detach();
