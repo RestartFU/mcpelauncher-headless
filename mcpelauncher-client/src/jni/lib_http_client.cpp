@@ -165,13 +165,15 @@ void HttpClientRequest::setHttpHeader(std::shared_ptr<FakeJni::JString> name, st
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, header);
 }
 
-static bool neverSent(void* curl, CURLcode ret) {
-    if(ret != CURLE_COULDNT_CONNECT && ret != CURLE_OPERATION_TIMEDOUT && ret != CURLE_COULDNT_RESOLVE_HOST && ret != CURLE_SSL_CONNECT_ERROR) {
+static bool refusedAtOnce(void* curl, CURLcode ret) {
+    if(ret != CURLE_COULDNT_CONNECT && ret != CURLE_COULDNT_RESOLVE_HOST && ret != CURLE_SSL_CONNECT_ERROR) {
         return false;
     }
     long sent = 0;
+    double took = 0;
     curl_easy_getinfo(curl, CURLINFO_REQUEST_SIZE, &sent);
-    return sent == 0;
+    curl_easy_getinfo(curl, CURLINFO_TOTAL_TIME, &took);
+    return sent == 0 && took < 2;
 }
 
 void HttpClientRequest::reportFailure(FakeJni::LocalFrame& frame, FakeJni::JLong sourceCall, bool noNetwork) {
@@ -200,8 +202,10 @@ void HttpClientRequest::doRequestAsync(FakeJni::JLong sourceCall) {
                 return;
             }
             auto ret = curl_easy_perform(curl);
-            for(int attempt = 1; attempt < 3 && neverSent(curl, ret); attempt++) {
-                Log::warn("HttpClient", "Connecting failed (%s), trying again", curl_easy_strerror(ret));
+            for(int attempt = 1; attempt < 3 && refusedAtOnce(curl, ret); attempt++) {
+                double took = 0;
+                curl_easy_getinfo(curl, CURLINFO_TOTAL_TIME, &took);
+                Log::warn("HttpClient", "Connecting failed after %.0fms (%s), trying again", took * 1000, curl_easy_strerror(ret));
                 ret = curl_easy_perform(curl);
             }
             long response_code;
